@@ -1,6 +1,6 @@
 import streamlit as st
+import ethics
 from components import render_public_form, render_clinical_form
-from ethics import show_medical_disclaimer, show_cndp_compliance, get_user_consent
 
 st.set_page_config(
     page_title="DiabRisk - Dépistage Intelligent du Diabète",
@@ -49,10 +49,12 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-show_medical_disclaimer()
-show_cndp_compliance()
+for fn_name in dir(ethics):
+    if fn_name.startswith("show_"):
+        getattr(ethics, fn_name)()
 
-if not get_user_consent():
+consent_fn = getattr(ethics, "get_user_consent", None)
+if consent_fn and not consent_fn():
     st.warning("👆 Veuillez cocher la case ci-dessus pour accéder aux formulaires d'évaluation.")
     st.stop()
 
