@@ -1,0 +1,142 @@
+import streamlit as st
+import pandas as pd
+import joblib
+import plotly.graph_objects as go
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+CDC_MODEL_PATH = BASE_DIR / "models" / "cdc_pipeline.joblib"
+CLINICAL_MODEL_PATH = BASE_DIR / "models" / "clinical_pipeline.joblib"
+
+@st.cache_resource
+def load_model(path):
+    if path.exists():
+        return joblib.load(path)
+    return None
+
+def show_risk_gauge(risk_percentage, mode_name):
+    if risk_percentage < 30:
+        color = "#2ecc71"
+        level = "Risque Faible"
+    elif risk_percentage < 65:
+        color = "#f39c12"
+        level = "Risque Modéré"
+    else:
+        color = "#e74c3c"
+        level = "Risque Élevé"
+
+    fig = go.Figure(go.Indicator(
+        mode="gauge+number",
+        value=risk_percentage,
+        number={'suffix': "%", 'font': {'size': 40}},
+        title={'text': f"Score de Risque ({mode_name})<br><span style='font-size:18px;color:{color}'><b>{level}</b></span>"},
+        gauge={
+            'axis': {'range': list((0, 100))},
+            'bar': {'color': color},
+            'steps': [
+                {'range': list((0, 30)), 'color': "rgba(46, 204, 113, 0.2)"},
+                {'range': list((30, 65)), 'color': "rgba(243, 156, 18, 0.2)"},
+                {'range': list((65, 100)), 'color': "rgba(231, 76, 60, 0.2)"}
+            ]
+        }
+    ))
+    fig.update_layout(height=320, margin=dict(l=20, r=20, t=60, b=20))
+    st.plotly_chart(fig, use_container_width=True)
+
+def render_public_form():
+    st.markdown("Remplissez les informations sur votre mode de vie (Modèle CDC) :")
+    col1, col2, col3 = st.columns(3)
+    
+    with col1:
+        high_bp = st.selectbox("Hypertension artérielle ?", ["Non", "Oui"])
+        high_chol = st.selectbox("Cholestérol élevé ?", ["Non", "Oui"])
+        chol_check = st.selectbox("Contrôle cholestérol (5 ans) ?", ["Oui", "Non"])
+        bmi = st.number_input("IMC / BMI", min_value=10.0, max_value=60.0, value=25.0)
+        smoker = st.selectbox("Fumeur (100+ cigarettes) ?", ["Non", "Oui"])
+        stroke = st.selectbox("Antécédent d'AVC ?", ["Non", "Oui"])
+        heart = st.selectbox("Maladie cardiaque / Infarctus ?", ["Non", "Oui"])
+
+    with col2:
+        phys_act = st.selectbox("Activité physique régulière ?", ["Oui", "Non"])
+        fruits = st.selectbox("Consommation de fruits (1+/jour) ?", ["Oui", "Non"])
+        veggies = st.selectbox("Consommation de légumes (1+/jour) ?", ["Oui", "Non"])
+        alcohol = st.selectbox("Consommation élevée d'alcool ?", ["Non", "Oui"])
+        healthcare = st.selectbox("Couverture médicale ?", ["Oui", "Non"])
+        no_doc = st.selectbox("Renoncement soins (coût) ?", ["Non", "Oui"])
+        diff_walk = st.selectbox("Difficulté à marcher ?", ["Non", "Oui"])
+
+    with col3:
+        gen_hlth = st.slider("Santé générale (1=Excellent, 5=Mauvais)", 1, 5, 3)
+        ment_hlth = st.slider("Jours mauvaise santé mentale (30j)", 0, 30, 0)
+        phys_hlth = st.slider("Jours mauvaise santé physique (30j)", 0, 30, 0)
+        sex = st.selectbox("Sexe", ["Femme", "Homme"])
+        age_cat = st.slider("Tranche d'âge CDC (1=18-24 ans ... 13=80+ ans)", 1, 13, 5)
+        education = st.slider("Niveau d'éducation (1 à 6)", 1, 6, 4)
+        income = st.slider("Niveau de revenu (1 à 8)", 1, 8, 5)
+
+    if st.button("🔍 Évaluer mon risque (Modèle CDC)", type="primary"):
+        model = load_model(CDC_MODEL_PATH)
+        if model is None:
+            st.error("❌ Modèle introuvable : placez 'cdc_pipeline.joblib' dans le dossier 'models/'.")
+            return
+
+        input_data = pd.DataFrame(dict(
+            HighBP=list((1 if high_bp == "Oui" else 0,)),
+            HighChol=list((1 if high_chol == "Oui" else 0,)),
+            CholCheck=list((1 if chol_check == "Oui" else 0,)),
+            BMI=list((bmi,)),
+            Smoker=list((1 if smoker == "Oui" else 0,)),
+            Stroke=list((1 if stroke == "Oui" else 0,)),
+            HeartDiseaseorAttack=list((1 if heart == "Oui" else 0,)),
+            PhysActivity=list((1 if phys_act == "Oui" else 0,)),
+            Fruits=list((1 if fruits == "Oui" else 0,)),
+            Veggies=list((1 if veggies == "Oui" else 0,)),
+            HvyAlcoholConsump=list((1 if alcohol == "Oui" else 0,)),
+            AnyHealthcare=list((1 if healthcare == "Oui" else 0,)),
+            NoDocbcCost=list((1 if no_doc == "Oui" else 0,)),
+            GenHlth=list((gen_hlth,)),
+            MentHlth=list((ment_hlth,)),
+            PhysHlth=list((phys_hlth,)),
+            DiffWalk=list((1 if diff_walk == "Oui" else 0,)),
+            Sex=list((1 if sex == "Homme" else 0,)),
+            Age=list((age_cat,)),
+            Education=list((education,)),
+            Income=list((income,))
+        ))
+        proba = model.predict_proba(input_data)[0, 1] * 100
+        show_risk_gauge(round(proba, 1), "Mode Grand Public - IA CDC")
+
+def render_clinical_form():
+    st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique) :")
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        gender = st.selectbox("Sexe", ["Female", "Male", "Other"])
+        age = st.number_input("Âge du patient (ans)", min_value=1, max_value=120, value=45)
+        hypertension = st.selectbox("Antécédents d'hypertension ?", ["Non", "Oui"])
+        heart_disease = st.selectbox("Maladie cardiaque ?", ["Non", "Oui"])
+        
+    with col2:
+        smoking = st.selectbox("Tabagisme", ["never", "former", "current", "ever", "not current", "No Info"])
+        bmi = st.number_input("IMC / BMI", min_value=10.0, max_value=60.0, value=27.5)
+        hba1c = st.number_input("Taux d'HbA1c (%)", min_value=3.0, max_value=15.0, value=5.7, step=0.1)
+        glucose = st.number_input("Glycémie à jeun (mg/dL)", min_value=50, max_value=400, value=100)
+        
+    if st.button("🩺 Analyser le profil clinique (Modèle Clinique)", type="primary"):
+        model = load_model(CLINICAL_MODEL_PATH)
+        if model is None:
+            st.error("❌ Modèle introuvable : placez 'clinical_pipeline.joblib' dans le dossier 'models/'.")
+            return
+
+        input_data = pd.DataFrame(dict(
+            gender=list((gender,)),
+            age=list((age,)),
+            hypertension=list((1 if hypertension == "Oui" else 0,)),
+            heart_disease=list((1 if heart_disease == "Oui" else 0,)),
+            smoking_history=list((smoking,)),
+            bmi=list((bmi,)),
+            HbA1c_level=list((hba1c,)),
+            blood_glucose_level=list((glucose,))
+        ))
+        proba = model.predict_proba(input_data)[0, 1] * 100
+        show_risk_gauge(round(proba, 1), "Mode Clinique - IA Clinique")$env:PYTHONPATH="C:\libs"; python3.12 -m streamlit run app/app.py --server.address=127.0.0.1 --server.port=8505
