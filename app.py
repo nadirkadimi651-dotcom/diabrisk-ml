@@ -1,6 +1,6 @@
 import streamlit as st
 from components import render_public_form, render_clinical_form
-from ethics import show_medical_disclaimer, show_cndp_notice, get_user_consent
+from ethics import show_medical_disclaimer, show_cndp_compliance, get_user_consent
 
 st.set_page_config(
     page_title="DiabRisk - Dépistage Intelligent du Diabète",
@@ -8,7 +8,6 @@ st.set_page_config(
     layout="wide"
 )
 
-# Style médical personnalisé (Bannière bleue et cartes douces)
 st.markdown("""
 <style>
 .main-banner {
@@ -32,9 +31,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# Barre latérale médicale (Sidebar)
 with st.sidebar:
-    st.image("https://flaticon.com", width=80)
     st.title("🩺 À propos de DiabRisk")
     st.info(
         "**DiabRisk** est un outil d'aide au dépistage précoce du diabète de type 2 basé sur l'Intelligence Artificielle explicable (**SHAP**)."
@@ -45,7 +42,6 @@ with st.sidebar:
     st.divider()
     st.caption("🔒 Conforme à la loi marocaine n° 09-08 (CNDP). Aucune donnée n'est enregistrée.")
 
-# Bannière d'en-tête médicale
 st.markdown("""
 <div class="main-banner">
     <h1>🩺 DiabRisk : Dépistage Intelligent du Diabète</h1>
@@ -54,7 +50,7 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 show_medical_disclaimer()
-show_cndp_notice()
+show_cndp_compliance()
 
 if not get_user_consent():
     st.warning("👆 Veuillez cocher la case ci-dessus pour accéder aux formulaires d'évaluation.")
