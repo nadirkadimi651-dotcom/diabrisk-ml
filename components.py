@@ -4,10 +4,9 @@ import joblib
 import plotly.graph_objects as go
 from pathlib import Path
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-CDC_MODEL_PATH = BASE_DIR / "models" / "cdc_pipeline.joblib"
-CLINICAL_MODEL_PATH = BASE_DIR / "models" / "clinical_pipeline.joblib"
-
+BASE_DIR = Path(__file__).resolve().parent
+CDC_MODEL_PATH = BASE_DIR / "cdc_screening_pipeline.joblib"
+CLINICAL_MODEL_PATH = BASE_DIR / "clinical_pipeline.joblib"
 @st.cache_resource
 def load_model(path):
     if path.exists():
