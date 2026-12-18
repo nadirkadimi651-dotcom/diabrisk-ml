@@ -1,50 +1,90 @@
+import sys
+from pathlib import Path
 import streamlit as st
 import pandas as pd
 import joblib
 import plotly.graph_objects as go
-from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
+
+# Trick pour compatibilité avec les fichiers joblib de Maroua qui cherchent 'src.explain'
+import explain
+sys.modules["src"] = type(sys)("src")
+sys.modules["src.explain"] = explain
+
 CDC_MODEL_PATH = BASE_DIR / "cdc_screening_pipeline.joblib"
 CLINICAL_MODEL_PATH = BASE_DIR / "clinical_pipeline.joblib"
+CDC_EXP_PATH = BASE_DIR / "cdc_shap_explainer.joblib"
+CLINICAL_EXP_PATH = BASE_DIR / "clinical_shap_explainer.joblib"
 
 @st.cache_resource
-def load_model(path):
+def load_artifact(path):
     if path.exists():
         return joblib.load(path)
     return None
 
-def show_risk_gauge(risk_percentage, mode_name):
-    if risk_percentage < 30:
+def show_risk_gauge(risk_percentage, threshold_pct, mode_name):
+    if risk_percentage < threshold_pct:
         color = "#2ecc71"
-        level = "Risque Faible"
-    elif risk_percentage < 65:
+        level = f"Risque Faible (< seuil {threshold_pct}%)"
+    elif risk_percentage < 50:
         color = "#f39c12"
-        level = "Risque Modéré"
+        level = f"Risque Modéré (≥ seuil {threshold_pct}%)"
     else:
         color = "#e74c3c"
-        level = "Risque Élevé"
+        level = f"Risque Élevé (≥ seuil {threshold_pct}%)"
 
     fig = go.Figure(go.Indicator(
         mode="gauge+number",
         value=risk_percentage,
         number={'suffix': "%", 'font': {'size': 40}},
-        title={'text': f"Score de Risque ({mode_name})<br><span style='font-size:18px;color:{color}'><b>{level}</b></span>"},
+        title={'text': f"Score de Risque ({mode_name})<br><span style='font-size:16px;color:{color}'><b>{level}</b></span>"},
         gauge={
             'axis': {'range': list((0, 100))},
             'bar': {'color': color},
+            'threshold': {'line': {'color': "black", 'width': 3}, 'thickness': 0.8, 'value': threshold_pct},
             'steps': [
-                {'range': list((0, 30)), 'color': "rgba(46, 204, 113, 0.2)"},
-                {'range': list((30, 65)), 'color': "rgba(243, 156, 18, 0.2)"},
-                {'range': list((65, 100)), 'color': "rgba(231, 76, 60, 0.2)"}
+                {'range': list((0, threshold_pct)), 'color': "rgba(46, 204, 113, 0.2)"},
+                {'range': list((threshold_pct, 50)), 'color': "rgba(243, 156, 18, 0.2)"},
+                {'range': list((50, 100)), 'color': "rgba(231, 76, 60, 0.2)"}
             ]
         }
     ))
     fig.update_layout(height=320, margin=dict(l=20, r=20, t=60, b=20))
     st.plotly_chart(fig, use_container_width=True)
 
+    if risk_percentage >= threshold_pct:
+        st.warning(f"⚠️ **Alerte Dépistage :** Le score ({risk_percentage}%) dépasse le seuil recommandé ({threshold_pct}%). Un contrôle médical est conseillé.")
+    else:
+        st.success(f"✅ **Profil Rassurant :** Le score ({risk_percentage}%) est inférieur au seuil d'alerte ({threshold_pct}%).")
+
+def show_shap_explanation(contribs_df):
+    st.markdown("#### 🔍 Facteurs explicatifs principaux (Analyse SHAP)")
+    st.caption("Les barres rouges augmentent le risque calculé, tandis que les barres vertes le réduisent.")
+    
+    df_plot = contribs_df.iloc[::-1].copy()
+    colors = ["#e74c3c" if v > 0 else "#2ecc71" for v in df_plot["shap"]]
+    labels = [f"{row['label']} ({row['value']})" for _, row in df_plot.iterrows()]
+    
+    fig = go.Figure(go.Bar(
+        x=df_plot["shap"] * 100,
+        y=labels,
+        orientation="h",
+        marker_color=colors,
+        text=[f"{v*100:+.1f}%" for v in df_plot["shap"]],
+        textposition="outside"
+    ))
+    fig.update_layout(
+        xaxis_title="Impact sur la probabilité de risque (en points %)",
+        height=320,
+        margin=dict(l=10, r=40, t=20, b=30)
+    )
+    st.plotly_chart(fig, use_container_width=True)
+
 def render_public_form():
-    st.markdown("Remplissez les informations sur votre mode de vie (Modèle CDC) :")
+    st.markdown("Remplissez les informations sur votre mode de vie (Modèle CDC - Seuil d'alerte : **14.2%**) :")
     col1, col2, col3 = st.columns(3)
     
     with col1:
@@ -75,7 +115,7 @@ def render_public_form():
         income = st.slider("Niveau de revenu (1 à 8)", 1, 8, 5)
 
     if st.button("🔍 Évaluer mon risque (Modèle CDC)", type="primary"):
-        model = load_model(CDC_MODEL_PATH)
+        model = load_artifact(CDC_MODEL_PATH)
         if model is None:
             st.error("❌ Modèle introuvable : 'cdc_screening_pipeline.joblib'.")
             return
@@ -103,11 +143,19 @@ def render_public_form():
             Education=list((education,)),
             Income=list((income,))
         ))
-        proba = model.predict_proba(input_data)[0, 1] * 100
-        show_risk_gauge(round(proba, 1), "Mode Grand Public - IA CDC")
+        
+        explainer = load_artifact(CDC_EXP_PATH)
+        if explainer is not None:
+            with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
+                proba, contribs = explainer.explain_one(input_data, top_k=6)
+                show_risk_gauge(round(proba * 100, 1), 14.2, "Mode Grand Public - IA CDC")
+                show_shap_explanation(contribs)
+        else:
+            proba = model.predict_proba(input_data)[0, 1] * 100
+            show_risk_gauge(round(proba, 1), 14.2, "Mode Grand Public - IA CDC")
 
 def render_clinical_form():
-    st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique) :")
+    st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique - Seuil d'alerte : **22.0%**) :")
     col1, col2 = st.columns(2)
     
     with col1:
@@ -123,7 +171,7 @@ def render_clinical_form():
         glucose = st.number_input("Glycémie à jeun (mg/dL)", min_value=50, max_value=400, value=100)
         
     if st.button("🩺 Analyser le profil clinique (Modèle Clinique)", type="primary"):
-        model = load_model(CLINICAL_MODEL_PATH)
+        model = load_artifact(CLINICAL_MODEL_PATH)
         if model is None:
             st.error("❌ Modèle introuvable : 'clinical_pipeline.joblib'.")
             return
@@ -138,5 +186,13 @@ def render_clinical_form():
             HbA1c_level=list((hba1c,)),
             blood_glucose_level=list((glucose,))
         ))
-        proba = model.predict_proba(input_data)[0, 1] * 100
-        show_risk_gauge(round(proba, 1), "Mode Clinique - IA Clinique")
+
+        explainer = load_artifact(CLINICAL_EXP_PATH)
+        if explainer is not None:
+            with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
+                proba, contribs = explainer.explain_one(input_data, top_k=6)
+                show_risk_gauge(round(proba * 100, 1), 22.0, "Mode Clinique - IA Clinique")
+                show_shap_explanation(contribs)
+        else:
+            proba = model.predict_proba(input_data)[0, 1] * 100
+            show_risk_gauge(round(proba, 1), 22.0, "Mode Clinique - IA Clinique")
