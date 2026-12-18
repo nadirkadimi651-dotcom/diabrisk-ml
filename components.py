@@ -7,6 +7,7 @@ from pathlib import Path
 BASE_DIR = Path(__file__).resolve().parent
 CDC_MODEL_PATH = BASE_DIR / "cdc_screening_pipeline.joblib"
 CLINICAL_MODEL_PATH = BASE_DIR / "clinical_pipeline.joblib"
+
 @st.cache_resource
 def load_model(path):
     if path.exists():
@@ -76,7 +77,7 @@ def render_public_form():
     if st.button("🔍 Évaluer mon risque (Modèle CDC)", type="primary"):
         model = load_model(CDC_MODEL_PATH)
         if model is None:
-            st.error("❌ Modèle introuvable : placez 'cdc_pipeline.joblib' dans le dossier 'models/'.")
+            st.error("❌ Modèle introuvable : 'cdc_screening_pipeline.joblib'.")
             return
 
         input_data = pd.DataFrame(dict(
@@ -124,7 +125,7 @@ def render_clinical_form():
     if st.button("🩺 Analyser le profil clinique (Modèle Clinique)", type="primary"):
         model = load_model(CLINICAL_MODEL_PATH)
         if model is None:
-            st.error("❌ Modèle introuvable : placez 'clinical_pipeline.joblib' dans le dossier 'models/'.")
+            st.error("❌ Modèle introuvable : 'clinical_pipeline.joblib'.")
             return
 
         input_data = pd.DataFrame(dict(
@@ -138,4 +139,4 @@ def render_clinical_form():
             blood_glucose_level=list((glucose,))
         ))
         proba = model.predict_proba(input_data)[0, 1] * 100
-        show_risk_gauge(round(proba, 1), "Mode Clinique - IA Clinique")$env:PYTHONPATH="C:\libs"; python3.12 -m streamlit run app/app.py --server.address=127.0.0.1 --server.port=8505
+        show_risk_gauge(round(proba, 1), "Mode Clinique - IA Clinique")
