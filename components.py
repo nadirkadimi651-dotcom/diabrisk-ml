@@ -111,8 +111,31 @@ def render_public_form():
         phys_hlth = st.slider("Jours mauvaise santé physique (30j)", 0, 30, 0)
         sex = st.selectbox("Sexe", ["Femme", "Homme"])
         age_cat = st.slider("Tranche d'âge CDC (1=18-24 ans ... 13=80+ ans)", 1, 13, 5)
-        education = st.slider("Niveau d'éducation (1 à 6)", 1, 6, 4)
-        income = st.slider("Niveau de revenu (1 à 8)", 1, 8, 5)
+              edu_options = {
+            "Je ne sais pas": 4,
+            "1 - Jamais scolarisé / Maternelle": 1,
+            "2 - Primaire (1 à 8 ans)": 2,
+            "3 - Collège / Lycée non achevé": 3,
+            "4 - Baccalauréat / Diplôme secondaire": 4,
+            "5 - Études supérieures (1 à 3 ans)": 5,
+            "6 - Diplôme universitaire (Bac+4 et plus)": 6
+        }
+        edu_label = st.selectbox("Niveau d'éducation", list(edu_options.keys()), index=0)
+        education = edu_options[edu_label]
+
+        inc_options = {
+            "Je ne sais pas": 5,
+            "1 - Moins de 10 000 $/an": 1,
+            "2 - 10 000 $ à 15 000 $/an": 2,
+            "3 - 15 000 $ à 20 000 $/an": 3,
+            "4 - 20 000 $ à 25 000 $/an": 4,
+            "5 - 25 000 $ à 35 000 $/an": 5,
+            "6 - 35 000 $ à 50 000 $/an": 6,
+            "7 - 50 000 $ à 75 000 $/an": 7,
+            "8 - 75 000 $ et plus": 8
+        }
+        inc_label = st.selectbox("Niveau de revenu annuel", list(inc_options.keys()), index=0)
+        income = inc_options[inc_label]
 
     if st.button("🔍 Évaluer mon risque (Modèle CDC)", type="primary"):
         model = load_artifact(CDC_MODEL_PATH)
