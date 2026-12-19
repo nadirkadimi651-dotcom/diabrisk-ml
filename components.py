@@ -111,7 +111,7 @@ def render_public_form():
         phys_hlth = st.slider("Jours mauvaise santé physique (30j)", 0, 30, 0)
         sex = st.selectbox("Sexe", ["Femme", "Homme"])
         age_cat = st.slider("Tranche d'âge CDC (1=18-24 ans ... 13=80+ ans)", 1, 13, 5)
-              edu_options = {
+        edu_options = {
             "Je ne sais pas": 4,
             "1 - Jamais scolarisé / Maternelle": 1,
             "2 - Primaire (1 à 8 ans)": 2,
