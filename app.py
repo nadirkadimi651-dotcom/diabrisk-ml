@@ -52,6 +52,7 @@ st.markdown("""
 for fn_name in dir(ethics):
     if fn_name.startswith("show_"):
         getattr(ethics, fn_name)()
+st.warning("🧪 **Mode démonstration :** Cette application utilise uniquement des profils simulés à des fins académiques.")
 
 consent_fn = getattr(ethics, "get_user_consent", None)
 if consent_fn and not consent_fn():
