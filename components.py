@@ -84,7 +84,7 @@ def show_shap_explanation(contribs_df):
     st.plotly_chart(fig, use_container_width=True)
 
 def render_public_form():
-    st.markdown("Remplissez les informations sur votre mode de vie (Modèle CDC - Seuil d'alerte : **14.2%**) :")
+    st.markdown("Remplissez les informations sur votre mode de vie (Modèle CDC - Seuil d'alerte : **14.21%**) :")
     col1, col2, col3 = st.columns(3)
     
     with col1:
@@ -171,14 +171,14 @@ def render_public_form():
         if explainer is not None:
             with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
                 proba, contribs = explainer.explain_one(input_data, top_k=6)
-                show_risk_gauge(round(proba * 100, 1), 14.2, "Mode Grand Public - IA CDC")
+                show_risk_gauge(round(proba * 100, 1), 14.21, "Mode Grand Public - IA CDC")
                 show_shap_explanation(contribs)
         else:
             proba = model.predict_proba(input_data)[0, 1] * 100
-            show_risk_gauge(round(proba, 1), 14.2, "Mode Grand Public - IA CDC")
+            show_risk_gauge(round(proba, 1), 14.21, "Mode Grand Public - IA CDC")
 
 def render_clinical_form():
-    st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique - Seuil d'alerte : **22.0%**) :")
+    st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique - Seuil d'alerte : **21.97%**) :")
     col1, col2 = st.columns(2)
     
     with col1:
@@ -214,8 +214,3 @@ def render_clinical_form():
         if explainer is not None:
             with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
                 proba, contribs = explainer.explain_one(input_data, top_k=6)
-                show_risk_gauge(round(proba * 100, 1), 22.0, "Mode Clinique - IA Clinique")
-                show_shap_explanation(contribs)
-        else:
-            proba = model.predict_proba(input_data)[0, 1] * 100
-            show_risk_gauge(round(proba, 1), 22.0, "Mode Clinique - IA Clinique")
