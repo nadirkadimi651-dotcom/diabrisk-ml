@@ -37,8 +37,8 @@ with st.sidebar:
         "**DiabRisk** est un outil d'aide au dépistage précoce du diabète de type 2 basé sur l'Intelligence Artificielle explicable (**SHAP**)."
     )
     st.markdown("### 📊 Nos deux modes :")
-    st.markdown("- **Mode Grand Public :** Évaluation sans prise de sang via le mode de vie (*seuil d'alerte : 14.2%*).")
-    st.markdown("- **Mode Clinique :** Analyse biologique avec HbA1c et glycémie (*seuil d'alerte : 22.0%*).")
+    st.markdown("- **Mode Grand Public :** Évaluation sans prise de sang via le mode de vie (*seuil d'alerte : 14.21%*).")
+    st.markdown("- **Mode Clinique :** Analyse biologique avec HbA1c et glycémie (*seuil d'alerte : 21.97%*).")
     st.divider()
     st.caption("🔒 Conforme à la loi marocaine n° 09-08 (CNDP). Aucune donnée n'est enregistrée.")
 
