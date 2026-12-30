@@ -9,7 +9,6 @@ BASE_DIR = Path(__file__).resolve().parent
 if str(BASE_DIR) not in sys.path:
     sys.path.insert(0, str(BASE_DIR))
 
-# Trick pour compatibilité avec les fichiers joblib de Maroua qui cherchent 'src.explain'
 import explain
 sys.modules["src"] = type(sys)("src")
 sys.modules["src.explain"] = explain
@@ -167,15 +166,16 @@ def render_public_form():
             Income=list((income,))
         ))
         
+        proba = model.predict_proba(input_data)[0, 1] * 100
+        show_risk_gauge(round(proba, 1), 14.21, "Mode Grand Public - IA CDC")
+        
         explainer = load_artifact(CDC_EXP_PATH)
         if explainer is not None:
-            with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
-                proba, contribs = explainer.explain_one(input_data, top_k=6)
-                show_risk_gauge(round(proba * 100, 1), 14.21, "Mode Grand Public - IA CDC")
+            try:
+                _, contribs = explainer.explain_one(input_data, top_k=6)
                 show_shap_explanation(contribs)
-        else:
-            proba = model.predict_proba(input_data)[0, 1] * 100
-            show_risk_gauge(round(proba, 1), 14.21, "Mode Grand Public - IA CDC")
+            except Exception as e:
+                st.info(f"SHAP indisponible : {e}")
 
 def render_clinical_form():
     st.markdown("Remplissez les résultats du bilan biologique (Modèle Clinique - Seuil d'alerte : **21.97%**) :")
@@ -210,7 +210,13 @@ def render_clinical_form():
             blood_glucose_level=list((glucose,))
         ))
 
+        proba = model.predict_proba(input_data)[0, 1] * 100
+        show_risk_gauge(round(proba, 1), 21.97, "Mode Clinique - IA Clinique")
+
         explainer = load_artifact(CLINICAL_EXP_PATH)
         if explainer is not None:
-            with st.spinner("Calcul du score et des facteurs explicatifs SHAP..."):
-                proba, contribs = explainer.explain_one(input_data, top_k=6)
+            try:
+                _, contribs = explainer.explain_one(input_data, top_k=6)
+                show_shap_explanation(contribs)
+            except Exception as e:
+                st.info(f"SHAP indisponible : {e}")
